@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, scans, targets
+from app.api import auth, findings, scans, targets
 
 app = FastAPI(
     title="ARGUS Security Intelligence API",
@@ -20,6 +20,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(targets.router)
 app.include_router(scans.router)
+app.include_router(findings.router)
 
 
 @app.get("/health", tags=["System"])
