@@ -35,3 +35,15 @@ jobs:
 
       - name: 6. Dependency Vulnerability Audit (pip-audit)
         run: pip-audit -r backend/requirements.txt
+
+      - name: 7. Build Backend Docker Image
+        run: docker build -t argus-backend:${{ github.sha }} ./backend
+
+      - name: 8. Container Image Vulnerability Scan (Trivy Quality Gate)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: argus-backend:${{ github.sha }}
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: "CRITICAL"
