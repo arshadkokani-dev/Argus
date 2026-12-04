@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argus
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argus-config
+  namespace: argus
+data:
+  APP_NAME: "ARGUS"
+  ENVIRONMENT: "production"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argus-secrets
+  namespace: argus
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql://argus_user:argus_pass@postgres-service:5432/argus_db"
+  SECRET_KEY: "replace-with-strong-random-secret-in-cluster"
+  GROQ_API_KEY: "replace-with-groq-api-key"
+  RAZORPAY_KEY_ID: "replace-with-razorpay-key-id"
+  RAZORPAY_KEY_SECRET: "replace-with-razorpay-key-secret"
