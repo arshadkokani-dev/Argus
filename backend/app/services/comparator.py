@@ -1,69 +1,93 @@
-import uuid
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from datetime import datetime, timezone
+from uuid import UUID
+from sqlalchemy.orm import Session
 
-from app.db.session import Base
-from app.models.scan import Finding, FindingStatus, Scan, ScanStatus
-from app.models.target import Target
-from app.models.user import User
-from app.scanner.header_checks import RawFinding
-from app.services.comparator import reconcile_scan_findings
-
-engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
+from app.models.scan import (
+    Finding,
+    FindingEventType,
+    FindingStatus,
+    ScanFindingEvent,
+    compute_finding_fingerprint,
 )
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+from app.scanner.header_checks import RawFinding
 
-
-@pytest.fixture
-def db_session():
-    Base.metadata.create_all(bind=engine)
-    db = TestingSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-        Base.metadata.drop_all(bind=engine)
-
-
-def test_reconcile_scan_findings_tracks_new_recurring_and_resolved(db_session):
-    user = User(email="sec@argus.io", hashed_password="hashed_secret_value")
-    db_session.add(user)
-    db_session.flush()
-
-    target = Target(user_id=user.id, domain="example.com", base_url="https://example.com")
-    db_session.add(target)
-    db_session.flush()
-
-    scan1 = Scan(target_id=target.id, status=ScanStatus.COMPLETED)
-    scan2 = Scan(target_id=target.id, status=ScanStatus.COMPLETED)
-    db_session.add_all([scan1, scan2])
-    db_session.flush()
-
-    # Scan 1 detects HSTS and CSP missing -> both NEW
-    scan1_raw = [
-        RawFinding("HDR_MISSING_HSTS", "Missing HSTS", "HIGH", "https://example.com", {}),
-        RawFinding("HDR_MISSING_CSP", "Missing CSP", "MEDIUM", "https://example.com", {}),
-    ]
-    events1 = reconcile_scan_findings(db_session, target.id, scan1.id, scan1_raw)
-    assert events1 == {"NEW": 2, "RECURRING": 0, "RESOLVED": 0}
-
-    # Developer fixes HSTS, leaves CSP unfixed, and introduces XFO issue -> 1 RESOLVED, 1 RECURRING, 1 NEW
-    scan2_raw = [
-        RawFinding("HDR_MISSING_CSP", "Missing CSP", "MEDIUM", "https://example.com", {}),
-        RawFinding("HDR_MISSING_XFO", "Missing XFO", "MEDIUM", "https://example.com", {}),
-    ]
-    events2 = reconcile_scan_findings(db_session, target.id, scan2.id, scan2_raw)
-    assert events2 == {"NEW": 1, "RECURRING": 1, "RESOLVED": 1}
-
-    hsts_finding = (
-        db_session.query(Finding)
-        .filter(Finding.target_id == target.id, Finding.rule_id == "HDR_MISSING_HSTS")
-        .first()
+def reconcile_scan_findings(
+    db: Session,
+    target_id: UUID,
+    scan_id: UUID,
+    raw_findings: list[RawFinding],
+) -> dict[str, int]:
+    existing_findings = (
+        db.query(Finding).filter(Finding.target_id == target_id).all()
     )
-    assert hsts_finding.status == FindingStatus.RESOLVED
-    assert hsts_finding.resolved_at is not None
+    existing_by_fp = {f.fingerprint: f for f in existing_findings}
+
+    seen_fingerprints: set[str] = set()
+    diff_counts = {"NEW": 0, "RECURRING": 0, "RESOLVED": 0}
+    now = datetime.now(timezone.utc)
+
+    for raw in raw_findings:
+        fp = compute_finding_fingerprint(raw.rule_id, raw.affected_url)
+        if fp in seen_fingerprints:
+            continue
+        seen_fingerprints.add(fp)
+
+        existing = existing_by_fp.get(fp)
+        if existing is None:
+            finding = Finding(
+                target_id=target_id,
+                first_seen_scan_id=scan_id,
+                last_seen_scan_id=scan_id,
+                fingerprint=fp,
+                rule_id=raw.rule_id,
+                title=raw.title,
+                severity=raw.severity,
+                status=FindingStatus.OPEN,
+                affected_url=raw.affected_url,
+                evidence=raw.evidence,
+            )
+            db.add(finding)
+            db.flush()
+
+            db.add(
+                ScanFindingEvent(
+                    scan_id=scan_id,
+                    finding_id=finding.id,
+                    event_type=FindingEventType.NEW,
+                )
+            )
+            diff_counts["NEW"] += 1
+        else:
+            was_resolved = existing.status == FindingStatus.RESOLVED
+            existing.last_seen_scan_id = scan_id
+            existing.status = FindingStatus.OPEN
+            existing.resolved_at = None
+            existing.evidence = raw.evidence
+
+            event_type = (
+                FindingEventType.NEW if was_resolved else FindingEventType.RECURRING
+            )
+            db.add(
+                ScanFindingEvent(
+                    scan_id=scan_id,
+                    finding_id=existing.id,
+                    event_type=event_type,
+                )
+            )
+            diff_counts[event_type.value] += 1
+
+    for fp, finding in existing_by_fp.items():
+        if finding.status == FindingStatus.OPEN and fp not in seen_fingerprints:
+            finding.status = FindingStatus.RESOLVED
+            finding.resolved_at = now
+            db.add(
+                ScanFindingEvent(
+                    scan_id=scan_id,
+                    finding_id=finding.id,
+                    event_type=FindingEventType.RESOLVED,
+                )
+            )
+            diff_counts["RESOLVED"] += 1
+
+    db.commit()
+    return diff_counts
