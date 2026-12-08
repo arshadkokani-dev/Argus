@@ -40,13 +40,14 @@ jobs:
         run: docker build -t argus-backend:${{ github.sha }} ./backend
 
       - name: 8. Container Image Vulnerability Scan (Trivy Quality Gate)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: argus-backend:${{ github.sha }}
-          format: "table"
-          exit-code: "1"
-          ignore-unfixed: true
-          severity: "CRITICAL"
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity CRITICAL \
+            argus-backend:${{ github.sha }}
 
   frontend-build-and-audit:
     runs-on: ubuntu-latest
