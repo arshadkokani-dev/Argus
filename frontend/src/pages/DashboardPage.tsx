@@ -6,6 +6,7 @@ import { TargetPanel } from '../components/TargetPanel';
 import type { TargetItem } from '../components/TargetPanel';
 import { ScanPanel } from '../components/ScanPanel';
 import type { FindingItem, ScanDetail } from '../components/ScanPanel';
+import { UpgradeModal } from '../components/UpgradeModal';
 
 export const DashboardPage: React.FC = () => {
   const { user, logout, refreshUser } = useAuth();
@@ -14,6 +15,7 @@ export const DashboardPage: React.FC = () => {
   const [activeScan, setActiveScan] = useState<ScanDetail | null>(null);
   const [scanningTargetId, setScanningTargetId] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   const loadTargets = async () => {
     const res = await api.get<TargetItem[]>('/api/v1/targets');
@@ -67,18 +69,6 @@ export const DashboardPage: React.FC = () => {
     });
   };
 
-  const handleQuickUpgradePro = async () => {
-    try {
-      const orderRes = await api.post('/api/v1/billing/create-order', { plan_tier: 'PRO' });
-      alert(
-        `Razorpay Order Created!\nOrder ID: ${orderRes.data.order_id}\nAmount: ₹${orderRes.data.amount / 100}\nMode: ${orderRes.data.mock_mode ? 'Test/Mock Mode' : 'Live'}`
-      );
-      await refreshUser();
-    } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Could not initiate upgrade.');
-    }
-  };
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-slate-800 bg-slate-900/70 backdrop-blur sticky top-0 z-10">
@@ -96,13 +86,13 @@ export const DashboardPage: React.FC = () => {
               {user?.plan_tier} PLAN
             </span>
 
-            {user?.plan_tier === 'FREE' && (
+            {user?.plan_tier !== 'AGENCY' && (
               <button
                 type="button"
-                onClick={handleQuickUpgradePro}
+                onClick={() => setShowUpgradeModal(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs cursor-pointer"
               >
-                <Crown className="w-3.5 h-3.5" /> Upgrade PRO (₹499)
+                <Crown className="w-3.5 h-3.5" /> Upgrade Plan
               </button>
             )}
 
@@ -147,6 +137,14 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </main>
+
+      {showUpgradeModal && user && (
+        <UpgradeModal
+          currentPlan={user.plan_tier}
+          onClose={() => setShowUpgradeModal(false)}
+          onUpgraded={refreshUser}
+        />
+      )}
     </div>
   );
 };
