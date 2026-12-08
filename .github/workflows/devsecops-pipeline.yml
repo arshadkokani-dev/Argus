@@ -28,7 +28,7 @@ jobs:
 
       - name: 4. Run Automated Unit & Integration Tests (Pytest)
         working-directory: backend
-        run: pytest
+        run: python -m pytest
 
       - name: 5. Static Security Analysis (Bandit SAST)
         run: bandit -r backend/app -ll
