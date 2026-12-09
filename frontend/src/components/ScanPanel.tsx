@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldAlert, Sparkles, CheckCircle, AlertTriangle, RefreshCw } from 'lucide-react';
+import { ShieldAlert, Sparkles, CheckCircle, AlertTriangle, RefreshCw, History } from 'lucide-react';
 import { api } from '../services/api';
 
 export interface AIExplanation {
@@ -25,6 +25,13 @@ export interface ScanEventItem {
   finding: FindingItem;
 }
 
+export interface ScanSummaryItem {
+  id: string;
+  score: number | null;
+  status: string;
+  started_at: string;
+}
+
 export interface ScanDetail {
   id: string;
   target_id: string;
@@ -39,24 +46,32 @@ export interface ScanDetail {
 interface ScanPanelProps {
   domain: string | null;
   scan: ScanDetail | null;
+  scanHistory: ScanSummaryItem[];
+  onSelectScan: (scanId: string) => Promise<void>;
   onFindingUpdated: (updated: FindingItem) => void;
 }
 
-export const ScanPanel: React.FC<ScanPanelProps> = ({ domain, scan, onFindingUpdated }) => {
+export const ScanPanel: React.FC<ScanPanelProps> = ({
+  domain,
+  scan,
+  scanHistory,
+  onSelectScan,
+  onFindingUpdated,
+}) => {
   const [explainingId, setExplainingId] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
 
   if (!domain) {
     return (
-      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
-        Select a verified domain on the left and click <strong className="text-white">Scan Now</strong> to inspect security findings.
+      <div className="argus-glass-card p-6 sm:p-8 text-center text-slate-400 text-sm">
+        Select a verified domain and tap <strong className="text-white">Scan Now</strong> to inspect security findings.
       </div>
     );
   }
 
   if (!scan) {
     return (
-      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+      <div className="argus-glass-card p-6 sm:p-8 text-center text-slate-400 text-sm">
         No scans recorded yet for <strong className="text-white">{domain}</strong>. Verify ownership and run your first scan!
       </div>
     );
@@ -111,25 +126,48 @@ export const ScanPanel: React.FC<ScanPanelProps> = ({ domain, scan, onFindingUpd
   };
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-6">
+    <div className="argus-glass-card p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-emerald-400" />
-            Security Report: {domain}
+          <h2 className="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span className="truncate">{domain}</span>
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Diff Verification: <span className="text-rose-400">{scan.diff_summary.NEW} New</span> •{' '}
+          <p className="text-xs text-slate-400 mt-1">
+            <span className="text-rose-400">{scan.diff_summary.NEW} New</span> •{' '}
             <span className="text-amber-300">{scan.diff_summary.RECURRING} Recurring</span> •{' '}
             <span className="text-emerald-400">{scan.diff_summary.RESOLVED} Resolved</span>
           </p>
         </div>
 
-        <div className="px-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-right">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Security Score</div>
-          <div className="text-2xl font-bold text-emerald-400">{scan.score ?? '--'}/100</div>
+        <div className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-right">
+          <div className="text-[10px] uppercase tracking-wider text-slate-400">Risk Score</div>
+          <div className="text-xl sm:text-2xl font-bold text-emerald-400">{scan.score ?? '--'}/100</div>
         </div>
       </div>
+
+      {/* Scan History Switcher */}
+      {scanHistory.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0">
+            <History className="w-3.5 h-3.5" /> History:
+          </span>
+          {scanHistory.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectScan(item.id)}
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium border shrink-0 transition cursor-pointer ${
+                item.id === scan.id
+                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+              }`}
+            >
+              Scan #{scanHistory.length - idx} ({item.score ?? '--'}/100)
+            </button>
+          ))}
+        </div>
+      )}
 
       {aiError && (
         <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
@@ -140,14 +178,14 @@ export const ScanPanel: React.FC<ScanPanelProps> = ({ domain, scan, onFindingUpd
       <div className="space-y-4">
         {scan.events.length === 0 && (
           <p className="text-sm text-emerald-400 text-center py-6">
-            Zero vulnerabilities detected! Your configuration passed all passive checks.
+            Zero vulnerabilities detected! Your site passed all passive checks.
           </p>
         )}
 
         {scan.events.map(({ event_type, finding }) => (
           <div
             key={finding.id}
-            className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3"
+            className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
@@ -166,7 +204,7 @@ export const ScanPanel: React.FC<ScanPanelProps> = ({ domain, scan, onFindingUpd
                   type="button"
                   disabled={explainingId === finding.id}
                   onClick={() => handleExplain(finding.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-medium cursor-pointer"
+                  className="argus-touch-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-medium cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   {explainingId === finding.id ? 'Analyzing...' : 'Explain & Fix with AI'}

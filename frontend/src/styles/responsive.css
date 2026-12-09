@@ -1,0 +1,26 @@
+/* Mobile-First Responsive Utilities & Custom Cyber Theme */
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.argus-glass-card {
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(51, 65, 85, 0.75);
+  border-radius: 1rem;
+}
+
+.argus-touch-btn {
+  min-height: 42px;
+  touch-action: manipulation;
+}
+
+/* Clean custom scrollbar for evidence JSON blocks on mobile */
+pre::-webkit-scrollbar {
+  height: 6px;
+}
+pre::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+}
