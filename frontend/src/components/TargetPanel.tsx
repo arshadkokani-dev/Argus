@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Globe, CheckCircle2, Clock, Copy, Trash2, Play, ShieldCheck } from 'lucide-react';
+import { Globe, CheckCircle2, Clock, Copy, Trash2, Play, ShieldCheck, Plus } from 'lucide-react';
 import { api } from '../services/api';
 
 export interface TargetItem {
@@ -84,49 +84,61 @@ export const TargetPanel: React.FC<TargetPanelProps> = ({
   };
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
-      <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-4">
-        <Globe className="w-5 h-5 text-emerald-400" />
-        Registered Websites
-      </h2>
+    <div className="argus-glass-card p-5 sm:p-6 space-y-5">
+      <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div>
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+            <Globe className="w-5 h-5 text-emerald-400" />
+            Registered Websites
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Verify domain ownership before running passive security scans.
+          </p>
+        </div>
+        <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">
+          {targets.length} {targets.length === 1 ? 'Site' : 'Sites'}
+        </span>
+      </div>
 
-      <form onSubmit={handleAddTarget} className="flex flex-col sm:flex-row gap-2 mb-4">
+      <form onSubmit={handleAddTarget} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
         <input
           type="text"
           required
           value={domain}
           onChange={(e) => setDomain(e.target.value)}
-          placeholder="example.com"
-          className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:border-emerald-500"
+          placeholder="Enter domain (e.g., example.com)"
+          className="argus-input sm:col-span-6"
         />
         <select
           value={method}
           onChange={(e) => setMethod(e.target.value as 'DNS_TXT' | 'WELL_KNOWN_FILE')}
-          className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-300"
+          className="argus-input sm:col-span-3 text-xs"
         >
-          <option value="DNS_TXT">DNS TXT Record</option>
-          <option value="WELL_KNOWN_FILE">.well-known File</option>
+          <option value="DNS_TXT">DNS TXT</option>
+          <option value="WELL_KNOWN_FILE">.well-known</option>
         </select>
         <button
           type="submit"
           disabled={loading}
-          className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition cursor-pointer"
+          className="argus-touch-btn sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition cursor-pointer"
         >
-          {loading ? 'Adding...' : 'Add Domain'}
+          <Plus className="w-4 h-4" />
+          {loading ? 'Adding...' : 'Add'}
         </button>
       </form>
 
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300">
           {error}
         </div>
       )}
 
       <div className="space-y-3">
         {targets.length === 0 && (
-          <p className="text-sm text-slate-400 py-4 text-center">
-            No domains registered yet. Add your first website above.
-          </p>
+          <div className="border border-dashed border-slate-800 rounded-xl p-8 text-center space-y-1">
+            <p className="text-sm font-medium text-slate-300">No domains registered yet</p>
+            <p className="text-xs text-slate-500">Add your first website above to generate a verification token.</p>
+          </div>
         )}
 
         {targets.map((target) => (
@@ -135,20 +147,20 @@ export const TargetPanel: React.FC<TargetPanelProps> = ({
             onClick={() => onSelectTarget(target)}
             className={`p-4 rounded-xl border transition cursor-pointer ${
               selectedTargetId === target.id
-                ? 'bg-slate-800/70 border-emerald-500/50'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                ? 'bg-slate-800/80 border-emerald-500/60 shadow-lg'
+                : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-medium text-white">{target.domain}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="font-semibold text-white text-sm sm:text-base">{target.domain}</span>
                 {target.is_verified ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                    <CheckCircle2 className="w-3 h-3" /> Verified
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Verified
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                    <Clock className="w-3 h-3" /> Unverified
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    <Clock className="w-3.5 h-3.5" /> Pending Verification
                   </span>
                 )}
               </div>
@@ -159,7 +171,7 @@ export const TargetPanel: React.FC<TargetPanelProps> = ({
                     type="button"
                     disabled={scanningTargetId === target.id}
                     onClick={() => onRunScan(target.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-xs cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     {scanningTargetId === target.id ? 'Scanning...' : 'Scan Now'}
@@ -168,7 +180,7 @@ export const TargetPanel: React.FC<TargetPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => handleDelete(target.id)}
-                  className="p-1.5 text-slate-400 hover:text-red-400 transition cursor-pointer"
+                  className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-900 transition cursor-pointer"
                   title="Delete domain"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -178,33 +190,33 @@ export const TargetPanel: React.FC<TargetPanelProps> = ({
 
             {!target.is_verified && (
               <div
-                className="mt-3 pt-3 border-t border-slate-800 text-xs text-slate-300 space-y-2"
+                className="mt-3.5 pt-3.5 border-t border-slate-800/90 text-xs text-slate-300 space-y-2.5"
                 onClick={(e) => e.stopPropagation()}
               >
                 <p className="text-slate-400">
                   {target.verification_method === 'DNS_TXT'
-                    ? `Add a DNS TXT record on ${target.domain} with value:`
+                    ? `Publish a DNS TXT record on ${target.domain} with this token:`
                     : `Host a file at ${target.base_url}/.well-known/argus-verify.txt containing:`}
                 </p>
-                <div className="flex items-center justify-between gap-2 bg-slate-900 p-2 rounded-lg border border-slate-800 font-mono text-emerald-300">
+                <div className="flex items-center justify-between gap-2 bg-slate-900 p-2.5 rounded-lg border border-slate-800 font-mono text-emerald-300">
                   <span className="truncate">{target.verification_token}</span>
                   <button
                     type="button"
                     onClick={() => copyToken(target.id, target.verification_token)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-white shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-white shrink-0 cursor-pointer"
                   >
                     <Copy className="w-3 h-3" />
-                    {copiedId === target.id ? 'Copied' : 'Copy'}
+                    {copiedId === target.id ? 'Copied!' : 'Copy'}
                   </button>
                 </div>
                 <button
                   type="button"
                   disabled={verifyingId === target.id}
                   onClick={() => handleVerify(target.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-semibold cursor-pointer"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  {verifyingId === target.id ? 'Checking...' : 'Verify Ownership'}
+                  {verifyingId === target.id ? 'Verifying DNS/File...' : 'Verify Ownership'}
                 </button>
               </div>
             )}

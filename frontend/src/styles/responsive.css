@@ -1,14 +1,30 @@
-/* Mobile-First Responsive Utilities & Custom Cyber Theme */
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
 .argus-glass-card {
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(51, 65, 85, 0.75);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.78) 100%);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(51, 65, 85, 0.85);
   border-radius: 1rem;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+}
+
+.argus-input {
+  background-color: #020617;
+  border: 1px solid #334155;
+  border-radius: 0.65rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  color: #f8fafc;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.argus-input:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
 }
 
 .argus-touch-btn {
@@ -16,7 +32,6 @@ html {
   touch-action: manipulation;
 }
 
-/* Clean custom scrollbar for evidence JSON blocks on mobile */
 pre::-webkit-scrollbar {
   height: 6px;
 }
