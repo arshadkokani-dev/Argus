@@ -1,8 +1,9 @@
 @import "tailwindcss";
 @import "./styles/responsive.css";
+@import "./styles/nexa-theme.css";
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200;
+    @apply antialiased selection:bg-amber-500/30 selection:text-amber-200;
   }
 }
