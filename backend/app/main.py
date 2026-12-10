@@ -2,6 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import auth, billing, findings, scans, targets
+from app.db.session import Base, engine
+from app.models import scan, target, usage, user  # noqa: F401
+
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="ARGUS Security Intelligence API",

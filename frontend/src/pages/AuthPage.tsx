@@ -22,9 +22,11 @@ export const AuthPage: React.FC = () => {
       }
     } catch (err: any) {
       const detail = err?.response?.data?.detail;
-      setError(typeof detail === 'string' ? detail : 'Authentication failed. Check your credentials.');
-    } finally {
-      setSubmitting(false);
+      if (Array.isArray(detail) && detail.length > 0) {
+        setError(detail[0]?.msg || 'Please check your email and password format.');
+      } else {
+        setError(typeof detail === 'string' ? detail : 'Authentication failed. Check your credentials.');
+      }
     }
   };
 
