@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Crown, Check, Sparkles } from 'lucide-react';
+import { Crown, Check, Sparkles, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { api } from '../services/api';
 
 interface UpgradeModalProps {
@@ -14,10 +14,15 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   onUpgraded,
 }) => {
   const [loadingTier, setLoadingTier] = useState<'PRO' | 'AGENCY' | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<{
+    order_id: string;
+    amount: number;
+    plan_tier: 'PRO' | 'AGENCY';
+  } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSelectPlan = async (planTier: 'PRO' | 'AGENCY') => {
+  const handleCreateOrder = async (planTier: 'PRO' | 'AGENCY') => {
     setError(null);
     setMessage(null);
     setLoadingTier(planTier);
@@ -25,16 +30,11 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
       const orderRes = await api.post('/api/v1/billing/create-order', {
         plan_tier: planTier,
       });
-      const { order_id, amount, mock_mode } = orderRes.data;
-
-      if (mock_mode) {
-        setMessage(
-          `Razorpay Test Order Created (${order_id} — ₹${amount / 100}). Configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in .env to launch live Checkout.`
-        );
-      } else {
-        setMessage(`Order ${order_id} ready for Razorpay Checkout (₹${amount / 100}).`);
-      }
-      await onUpgraded();
+      setPendingOrder({
+        order_id: orderRes.data.order_id,
+        amount: orderRes.data.amount,
+        plan_tier: planTier,
+      });
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Could not create subscription order.');
     } finally {
@@ -43,106 +43,162 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-2">
-            <Crown className="w-5 h-5 text-amber-400" />
-            <h2 className="text-lg font-bold text-white">Upgrade Your ARGUS Workspace</h2>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+            <Crown className="w-6 h-6 text-amber-400" /> Plans & Subscription Entitlements
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+            Current workspace tier: <span className="text-amber-300 font-bold">{currentPlan}</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Back to Overview
+        </button>
+      </div>
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {message && (
+        <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200">
+          {message}
+        </div>
+      )}
+
+      {pendingOrder && (
+        <div className="argus-amber-spotlight p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-sm font-bold text-white flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-400" />
+              Razorpay Order Ready: {pendingOrder.order_id}
+            </div>
+            <p className="text-xs text-zinc-400">
+              Tier: <strong className="text-amber-300">{pendingOrder.plan_tier}</strong> • Amount:{' '}
+              <strong className="text-white">₹{pendingOrder.amount / 100}</strong>
+            </p>
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            onClick={async () => {
+              setMessage(
+                `Order ${pendingOrder.order_id} generated! Configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in backend/.env for live UPI/Card capture.`
+              );
+              setPendingOrder(null);
+              await onUpgraded();
+            }}
+            className="argus-btn-primary px-4 py-2 text-xs cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            Acknowledge Order
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {/* FREE Tier */}
+        <div className="argus-glass-card p-6 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">FREE</span>
+              <span className="text-2xl font-extrabold text-white">₹0</span>
+            </div>
+            <ul className="space-y-2.5 text-xs text-zinc-300 pt-2">
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 1 verified website
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 3 passive scans / month
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> Risk score & diff tracking
+              </li>
+            </ul>
+          </div>
+          <button
+            type="button"
+            disabled
+            className="w-full py-2.5 rounded-xl bg-zinc-900 text-zinc-500 border border-zinc-800 text-xs font-semibold"
+          >
+            {currentPlan === 'FREE' ? 'Current Plan' : 'Included'}
           </button>
         </div>
 
-        {error && (
-          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300">
-            {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
-            {message}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* PRO Tier */}
-          <div className="p-5 rounded-xl bg-slate-950 border border-emerald-500/40 flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-emerald-400">PRO</span>
-                <span className="text-xl font-extrabold text-white">
-                  ₹499<span className="text-xs font-normal text-slate-400">/mo</span>
-                </span>
-              </div>
-              <ul className="space-y-2 text-xs text-slate-300">
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" /> Up to 5 verified websites
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" /> 50 security scans / month
-                </li>
-                <li className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" /> Groq AI Remediation Advisor
-                </li>
-              </ul>
+        {/* PRO Tier */}
+        <div className="argus-amber-spotlight p-6 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-300">PRO</span>
+              <span className="text-2xl font-extrabold text-white">
+                ₹499<span className="text-xs font-normal text-zinc-400">/mo</span>
+              </span>
             </div>
-
-            <button
-              type="button"
-              disabled={currentPlan === 'PRO' || loadingTier !== null}
-              onClick={() => handleSelectPlan('PRO')}
-              className="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-xs cursor-pointer"
-            >
-              {currentPlan === 'PRO'
-                ? 'Current Plan'
-                : loadingTier === 'PRO'
-                ? 'Creating Order...'
-                : 'Select PRO (₹499)'}
-            </button>
+            <ul className="space-y-2.5 text-xs text-zinc-200 pt-2">
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> Up to 5 verified websites
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 50 passive scans / month
+              </li>
+              <li className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0" /> Groq AI Remediation Coach
+              </li>
+            </ul>
           </div>
+          <button
+            type="button"
+            disabled={currentPlan === 'PRO' || loadingTier !== null}
+            onClick={() => handleCreateOrder('PRO')}
+            className="argus-btn-primary argus-touch-btn w-full py-2.5 text-xs cursor-pointer disabled:opacity-50"
+          >
+            {currentPlan === 'PRO'
+              ? 'Active Plan'
+              : loadingTier === 'PRO'
+              ? 'Creating Order...'
+              : 'Select PRO (₹499)'}
+          </button>
+        </div>
 
-          {/* AGENCY Tier */}
-          <div className="p-5 rounded-xl bg-slate-950 border border-amber-500/40 flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-amber-400">AGENCY</span>
-                <span className="text-xl font-extrabold text-white">
-                  ₹1,499<span className="text-xs font-normal text-slate-400">/mo</span>
-                </span>
-              </div>
-              <ul className="space-y-2 text-xs text-slate-300">
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-amber-400 shrink-0" /> Up to 20 client websites
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-amber-400 shrink-0" /> 200 security scans / month
-                </li>
-                <li className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" /> Unlimited AI Explanations & Diffs
-                </li>
-              </ul>
+        {/* AGENCY Tier */}
+        <div className="argus-glass-card p-6 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-400">AGENCY</span>
+              <span className="text-2xl font-extrabold text-white">
+                ₹1,499<span className="text-xs font-normal text-zinc-400">/mo</span>
+              </span>
             </div>
-
-            <button
-              type="button"
-              disabled={currentPlan === 'AGENCY' || loadingTier !== null}
-              onClick={() => handleSelectPlan('AGENCY')}
-              className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-xs cursor-pointer"
-            >
-              {currentPlan === 'AGENCY'
-                ? 'Current Plan'
-                : loadingTier === 'AGENCY'
-                ? 'Creating Order...'
-                : 'Select AGENCY (₹1,499)'}
-            </button>
+            <ul className="space-y-2.5 text-xs text-zinc-300 pt-2">
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> Up to 20 client websites
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 200 passive scans / month
+              </li>
+              <li className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0" /> Unlimited AI Explanations & Diffs
+              </li>
+            </ul>
           </div>
+          <button
+            type="button"
+            disabled={currentPlan === 'AGENCY' || loadingTier !== null}
+            onClick={() => handleCreateOrder('AGENCY')}
+            className="argus-btn-primary argus-touch-btn w-full py-2.5 text-xs cursor-pointer disabled:opacity-50"
+          >
+            {currentPlan === 'AGENCY'
+              ? 'Active Plan'
+              : loadingTier === 'AGENCY'
+              ? 'Creating Order...'
+              : 'Select AGENCY (₹1,499)'}
+          </button>
         </div>
       </div>
     </div>

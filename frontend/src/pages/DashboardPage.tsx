@@ -203,7 +203,7 @@ export const DashboardPage: React.FC = () => {
         <div className="p-4 space-y-3 border-t border-zinc-900">
           {!sidebarCollapsed && user?.plan_tier === 'FREE' && (
             <div className="argus-amber-spotlight p-4 space-y-2.5 text-center">
-              <div className="text-sm font-bold text-white">Try the paid version!</div>
+              <div className="text-sm font-bold text-white">Try Premium!</div>
               <p className="text-[11px] text-zinc-400">
                 Unlock 5+ websites, 50 monthly scans, and Groq AI fix guidance.
               </p>
