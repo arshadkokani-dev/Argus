@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldAlert, Sparkles, CheckCircle, AlertTriangle, RefreshCw, History } from 'lucide-react';
+import { ShieldAlert, Sparkles, CheckCircle, AlertTriangle, RefreshCw, History, Download } from 'lucide-react';
 import { api } from '../services/api';
 
 export interface AIExplanation {
@@ -59,6 +59,7 @@ export const ScanPanel: React.FC<ScanPanelProps> = ({
   onFindingUpdated,
 }) => {
   const [explainingId, setExplainingId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
   if (!domain) {
@@ -87,6 +88,27 @@ export const ScanPanel: React.FC<ScanPanelProps> = ({
       setAiError(err?.response?.data?.detail || 'Could not generate AI explanation.');
     } finally {
       setExplainingId(null);
+    }
+  };
+
+  const handleExportMarkdown = async () => {
+    setExporting(true);
+    try {
+      const res = await api.get(`/api/v1/scans/${scan.id}/export`, {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `argus-report-${domain}.md`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setAiError('Failed to download audit report.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -140,9 +162,21 @@ export const ScanPanel: React.FC<ScanPanelProps> = ({
           </p>
         </div>
 
-        <div className="argus-amber-spotlight px-4 py-2 text-right">
-          <div className="text-[10px] uppercase tracking-wider text-amber-300/80">Security Score</div>
-          <div className="text-xl sm:text-2xl font-extrabold text-amber-400">{scan.score ?? '--'}/100</div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={handleExportMarkdown}
+            className="argus-touch-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-amber-300 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {exporting ? 'Exporting...' : 'Export .md'}
+          </button>
+
+          <div className="argus-amber-spotlight px-4 py-2 text-right">
+            <div className="text-[10px] uppercase tracking-wider text-amber-300/80">Security Score</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-amber-400">{scan.score ?? '--'}/100</div>
+          </div>
         </div>
       </div>
 
@@ -226,11 +260,11 @@ export const ScanPanel: React.FC<ScanPanelProps> = ({
                 </p>
                 <div>
                   <strong className="text-zinc-200">How to Fix:</strong>
-                  <ul className="list-disc list-inside text-zinc-300 mt-1 space-y-1">
+                  <div className="text-zinc-300 mt-1 space-y-1">
                     {finding.ai_explanation.remediation_steps.map((step, idx) => (
-                      <li key={idx}>{step}</li>
+                      <div key={idx}>• {step}</div>
                     ))}
-                  </ul>
+                  </div>
                 </div>
               </div>
             )}
