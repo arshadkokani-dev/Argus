@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from fastapi.responses import PlainTextResponse
 
 from app.api.deps import get_current_user
 from app.core.plans import get_plan_limits
@@ -193,4 +194,62 @@ def _build_scan_detail(
         completed_at=scan.completed_at,
         diff_summary=diff_summary or computed_diff,
         events=events,
+    )
+
+@router.get("/scans/{scan_id}/export", response_class=PlainTextResponse)
+def export_scan_report(
+    scan_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    row = (
+        db.query(Scan, Target)
+        .join(Target, Scan.target_id == Target.id)
+        .filter(Scan.id == scan_id, Target.user_id == current_user.id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found."
+        )
+
+    scan, target = row
+    detail = _build_scan_detail(db, scan)
+    score_display = f"{scan.score}/100" if scan.score is not None else "N/A"
+
+    lines = [
+        f"# ARGUS Security Audit Report — {target.domain}",
+        "",
+        f"- **Target URL:** {target.base_url}",
+        f"- **Scan ID:** `{scan.id}`",
+        f"- **Status:** {scan.status.value}",
+        f"- **Security Score:** **{score_display}**",
+        f"- **Fix Verification Summary:** {detail.diff_summary['NEW']} New | {detail.diff_summary['RECURRING']} Recurring | {detail.diff_summary['RESOLVED']} Resolved",
+        "",
+        "## Findings & Verification Status",
+        "",
+    ]
+
+    if not detail.events:
+        lines.append("No vulnerabilities detected. All passive security checks passed.")
+    else:
+        for ev in detail.events:
+            f = ev.finding
+            lines.extend(
+                [
+                    f"### [{f.severity}] {f.title} (`{ev.event_type.value}`)",
+                    f"- **Rule ID:** `{f.rule_id}`",
+                    f"- **Affected URL:** {f.affected_url}",
+                    f"- **Evidence:** `{f.evidence}`",
+                ]
+            )
+            if f.ai_explanation:
+                lines.append(f"- **AI Summary:** {f.ai_explanation.get('summary', '')}")
+            lines.append("")
+
+    report_md = "\n".join(lines)
+    filename = f"argus-report-{target.domain}.md"
+    return PlainTextResponse(
+        content=report_md,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
