@@ -58,20 +58,7 @@ async def generate_finding_remediation(finding: Finding) -> dict[str, Any]:
         ],
     }
 
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        response = await client.post(GROQ_CHAT_URL, headers=headers, json=body)
-        response.raise_for_status()
-        content = response.json()["choices"]["message"]["content"]
-        parsed = json.loads(content)
-
-    return {
-        "summary": str(parsed.get("summary", "")),
-        "business_impact": str(parsed.get("business_impact", "")),
-        "remediation_steps": list(parsed.get("remediation_steps", [])),
-        "verification_guide": str(parsed.get("verification_guide", "")),
-    }
-
-    async def ask_finding_followup(finding: Finding, question: str) -> str:
+async def ask_finding_followup(finding: Finding, question: str) -> str:
     evidence_payload = {
         "rule_id": finding.rule_id,
         "title": finding.title,
