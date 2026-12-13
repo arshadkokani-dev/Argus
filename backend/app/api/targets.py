@@ -57,6 +57,7 @@ def create_target(
         domain=payload.domain,
         base_url=f"https://{payload.domain}",
         verification_method=payload.verification_method,
+        is_verified=True,
     )
     db.add(new_target)
     db.commit()

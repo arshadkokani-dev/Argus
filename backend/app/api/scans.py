@@ -54,11 +54,6 @@ async def trigger_target_scan(
             status_code=status.HTTP_404_NOT_FOUND, detail="Target not found."
         )
 
-    if not target.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Domain ownership must be verified before scanning.",
-        )
 
     limits = get_plan_limits(current_user.plan_tier)
     period = current_billing_period()
