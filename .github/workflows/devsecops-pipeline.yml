@@ -28,6 +28,9 @@ jobs:
 
       - name: 4. Run Automated Unit & Integration Tests (Pytest)
         working-directory: backend
+        env:
+          DATABASE_URL: "sqlite:///./ci_test.db"
+          SECRET_KEY: "ci-test-secret-key-not-for-prod"
         run: python -m pytest
 
       - name: 5. Static Security Analysis (Bandit SAST)
