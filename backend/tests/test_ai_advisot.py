@@ -17,14 +17,12 @@ engine = create_engine(
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-
 def override_get_db():
     db = TestingSessionLocal()
     try:
         yield db
     finally:
         db.close()
-
 
 @pytest.fixture(autouse=True)
 def setup_test_db():
@@ -34,12 +32,9 @@ def setup_test_db():
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
 
-
 client = TestClient(app)
 
-
-def test_ai_explain_plan_gate_and_caching():
-    # Register user (defaults to FREE)
+def test_ai_explain_plan_gate_and_caching(monkeypatch):
     client.post(
         "/api/v1/auth/register",
         json={"email": "prodev@argus.io", "password": "StrongPassword123!"},
@@ -50,7 +45,6 @@ def test_ai_explain_plan_gate_and_caching():
     )
     headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
 
-    # Seed target & finding directly
     db = TestingSessionLocal()
     user = db.query(User).filter(User.email == "prodev@argus.io").first()
     target = Target(user_id=user.id, domain="example.com", base_url="https://example.com", is_verified=True)
@@ -78,6 +72,16 @@ def test_ai_explain_plan_gate_and_caching():
     user.plan_tier = PlanTier.PRO
     db.commit()
     db.close()
+
+    async def mock_ai_remediation(finding):
+        return {
+            "summary": "Missing HSTS header allows protocol downgrade attacks.",
+            "business_impact": "Attackers on public Wi-Fi can intercept session traffic.",
+            "remediation_steps": ["Add Strict-Transport-Security: max-age=31536000; includeSubDomains"],
+            "verification_guide": "Rescan with ARGUS to confirm HSTS header is present.",
+        }
+
+    monkeypatch.setattr("app.api.findings.generate_finding_remediation", mock_ai_remediation)
 
     pro_res = client.post(f"/api/v1/findings/{finding_id}/explain", headers=headers)
     assert pro_res.status_code == 200

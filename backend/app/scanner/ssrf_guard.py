@@ -19,7 +19,7 @@ BLOCKED_NETWORKS = [
 ]
 
 
-def is_safe_ip(ip_str: str) -> bool:
+def is_public_ip(ip_str: str) -> bool:
     try:
         ip_obj = ipaddress.ip_address(ip_str)
         if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
@@ -29,6 +29,7 @@ def is_safe_ip(ip_str: str) -> bool:
 
     return not any(ip_obj in net for net in BLOCKED_NETWORKS)
 
+is_safe_ip = is_public_ip
 
 def resolve_and_validate_host(url_or_host: str) -> list[str]:
     hostname = url_or_host
@@ -50,7 +51,7 @@ def resolve_and_validate_host(url_or_host: str) -> list[str]:
     resolved_ips: list[str] = []
     for info in infos:
         ip_str = info[4][0]
-        if not is_safe_ip(ip_str):
+        if not is_public_ip(ip_str):
             raise SSRFBlockedError(f"Blocked unsafe target IP ({ip_str}) for hostname: {hostname}")
         if ip_str not in resolved_ips:
             resolved_ips.append(ip_str)

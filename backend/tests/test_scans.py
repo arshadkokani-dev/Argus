@@ -7,7 +7,6 @@ from sqlalchemy.pool import StaticPool
 from app.db.session import Base, get_db
 from app.main import app
 from app.models import scan, target, usage, user  # noqa: F401
-from app.models.target import Target
 from app.scanner.engine import ScanExecutionResult
 from app.scanner.header_checks import RawFinding
 
@@ -40,7 +39,7 @@ client = TestClient(app)
 
 
 def test_scan_execution_and_fix_verification_loop(monkeypatch):
-    # 1. Register & login user
+    # 1. Register & login owner
     client.post(
         "/api/v1/auth/register",
         json={"email": "secdev@argus.io", "password": "StrongPassword123!"},
@@ -59,16 +58,18 @@ def test_scan_execution_and_fix_verification_loop(monkeypatch):
     )
     target_id = target_res.json()["id"]
 
-    # 3. Unverified target cannot be scanned -> 403
-    blocked_scan = client.post(f"/api/v1/targets/{target_id}/scans", headers=headers)
-    assert blocked_scan.status_code == 403
-
-    # Mark target verified in DB for test
-    db = TestingSessionLocal()
-    db_target = db.query(Target).filter(Target.domain == "myapp.in").first()
-    db_target.is_verified = True
-    db.commit()
-    db.close()
+    # 3. Cross-tenant isolation: unauthorized user cannot scan owner's target -> 404
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": "intruder@argus.io", "password": "StrongPassword123!"},
+    )
+    intruder_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "intruder@argus.io", "password": "StrongPassword123!"},
+    )
+    intruder_headers = {"Authorization": f"Bearer {intruder_login.json()['access_token']}"}
+    blocked_scan = client.post(f"/api/v1/targets/{target_id}/scans", headers=intruder_headers)
+    assert blocked_scan.status_code == 404
 
     # 4. Scan #1 detects 2 missing headers -> both marked NEW
     async def mock_scan_1(domain: str, base_url: str):
@@ -86,7 +87,7 @@ def test_scan_execution_and_fix_verification_loop(monkeypatch):
     assert scan1["score"] == 77
     assert scan1["diff_summary"] == {"NEW": 2, "RECURRING": 0, "RESOLVED": 0}
 
-    # 5. Developer fixes HSTS; Scan #2 verifies HSTS=RESOLVED and CSP=RECURRING!
+    # 5. Developer fixes HSTS; Scan #2 verifies HSTS=RESOLVED and CSP=RECURRING
     async def mock_scan_2(domain: str, base_url: str):
         return ScanExecutionResult(
             score=92,

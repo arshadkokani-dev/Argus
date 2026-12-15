@@ -51,7 +51,7 @@ def test_target_crud_plan_limits_and_isolation():
     user_a = get_auth_headers("alice@argussec.io")
     user_b = get_auth_headers("bob@argussec.io")
 
-    # 1. Create target with full URL -> normalized to root domain
+    # 1. Create target with full URL -> normalized to root domain & auto-verified for passive scan
     create_res = client.post(
         "/api/v1/targets",
         json={"domain": "https://myportfolio.in"},
@@ -61,7 +61,7 @@ def test_target_crud_plan_limits_and_isolation():
     target = create_res.json()
     assert target["domain"] == "myportfolio.in"
     assert target["base_url"] == "https://myportfolio.in"
-    assert target["is_verified"] is False
+    assert target["is_verified"] is True
     assert target["verification_token"].startswith("argus-verify=")
 
     # 2. FREE plan limit blocks 2nd website -> 403
@@ -72,7 +72,7 @@ def test_target_crud_plan_limits_and_isolation():
     )
     assert second_res.status_code == 403
 
-    # 3. User B cannot delete User A's target -> 404
+    # 3. User B cannot delete User A's target -> 404 (IDOR protection)
     idor_del = client.delete(f"/api/v1/targets/{target['id']}", headers=user_b)
     assert idor_del.status_code == 404
 
