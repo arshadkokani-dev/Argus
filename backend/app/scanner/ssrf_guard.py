@@ -2,10 +2,8 @@ import ipaddress
 import socket
 from urllib.parse import urlparse
 
-
 class SSRFBlockedError(ValueError):
     """Raised when a target hostname or resolved IP violates SSRF network boundaries."""
-
 
 BLOCKED_NETWORKS = [
     ipaddress.ip_network("127.0.0.0/8"),     # IPv4 Loopback
@@ -18,13 +16,16 @@ BLOCKED_NETWORKS = [
     ipaddress.ip_network("fe80::/10"),       # IPv6 Link-Local
 ]
 
-
 def is_public_ip(ip_str: str) -> bool:
     try:
         ip_obj = ipaddress.ip_address(ip_str)
         if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
             ip_obj = ip_obj.ipv4_mapped
     except ValueError:
+        return False
+
+    # Block unspecified addresses (0.0.0.0 / ::) and all private/loopback/metadata CIDRs
+    if ip_obj.is_unspecified:
         return False
 
     return not any(ip_obj in net for net in BLOCKED_NETWORKS)
@@ -40,7 +41,7 @@ def resolve_and_validate_host(url_or_host: str) -> list[str]:
         hostname = parsed.hostname
 
     hostname = hostname.strip().lower()
-    if hostname in ("localhost", "0.0.0.0"):
+    if hostname == "localhost":
         raise SSRFBlockedError(f"Blocked unsafe target hostname: {hostname}")
 
     try:
@@ -60,7 +61,6 @@ def resolve_and_validate_host(url_or_host: str) -> list[str]:
         raise SSRFBlockedError(f"No IP addresses resolved for hostname: {hostname}")
 
     return resolved_ips
-
 
 def validate_target_url(url: str) -> str:
     resolve_and_validate_host(url)
