@@ -112,13 +112,13 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             </div>
             <ul className="space-y-2.5 text-xs text-zinc-300 pt-2">
               <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 1 verified website
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> Up to 2 websites
               </li>
               <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 3 passive scans / month
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 5 passive scans / month
               </li>
               <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-amber-400 shrink-0" /> Risk score & diff tracking
+                <Check className="w-4 h-4 text-amber-400 shrink-0" /> 5 AI remediation prompts
               </li>
             </ul>
           </div>

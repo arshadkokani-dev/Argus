@@ -14,8 +14,26 @@ from app.services.ai_advisor import ask_finding_followup, generate_finding_remed
 
 router = APIRouter(prefix="/api/v1/findings", tags=["Findings & AI Advisor"])
 
+
 class FollowUpQuestionRequest(BaseModel):
     question: str = Field(..., min_length=3, max_length=500)
+
+
+def _check_ai_quota(db: Session, current_user: User) -> None:
+    limits = get_plan_limits(current_user.plan_tier)
+    max_ai = limits["max_ai_explanations"]
+    used_ai = (
+        db.query(Finding)
+        .join(Target, Finding.target_id == Target.id)
+        .filter(Target.user_id == current_user.id, Finding.ai_explanation.isnot(None))
+        .count()
+    )
+    if used_ai >= max_ai:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"{current_user.plan_tier.value} plan limit of {max_ai} AI explanations reached. Upgrade to PRO for 50/month.",
+        )
+
 
 @router.post("/{finding_id}/explain", response_model=FindingResponse)
 async def explain_finding(
@@ -23,13 +41,6 @@ async def explain_finding(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    limits = get_plan_limits(current_user.plan_tier)
-    if not limits["ai_explanations"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="AI remediation explanations require a PRO or AGENCY plan.",
-        )
-
     finding = (
         db.query(Finding)
         .join(Target, Finding.target_id == Target.id)
@@ -42,11 +53,13 @@ async def explain_finding(
         )
 
     if finding.ai_explanation is None:
+        _check_ai_quota(db, current_user)
         finding.ai_explanation = await generate_finding_remediation(finding)
         db.commit()
         db.refresh(finding)
 
     return finding
+
 
 @router.post("/{finding_id}/ask")
 async def ask_about_finding(
@@ -55,13 +68,6 @@ async def ask_about_finding(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    limits = get_plan_limits(current_user.plan_tier)
-    if not limits["ai_explanations"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="AI follow-up Q&A requires a PRO or AGENCY plan.",
-        )
-
     finding = (
         db.query(Finding)
         .join(Target, Finding.target_id == Target.id)
@@ -73,5 +79,6 @@ async def ask_about_finding(
             status_code=status.HTTP_404_NOT_FOUND, detail="Finding not found."
         )
 
+    _check_ai_quota(db, current_user)
     answer = await ask_finding_followup(finding, payload.question)
     return {"finding_id": str(finding.id), "question": payload.question, "answer": answer}

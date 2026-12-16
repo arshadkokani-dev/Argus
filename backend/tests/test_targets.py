@@ -64,13 +64,20 @@ def test_target_crud_plan_limits_and_isolation():
     assert target["is_verified"] is True
     assert target["verification_token"].startswith("argus-verify=")
 
-    # 2. FREE plan limit blocks 2nd website -> 403
+    # 2. FREE plan allows 2nd website (201) and blocks 3rd website (403)
     second_res = client.post(
         "/api/v1/targets",
         json={"domain": "secondsite.com"},
         headers=user_a,
     )
-    assert second_res.status_code == 403
+    assert second_res.status_code == 201
+
+    third_res = client.post(
+        "/api/v1/targets",
+        json={"domain": "thirdsite.com"},
+        headers=user_a,
+    )
+    assert third_res.status_code == 403
 
     # 3. User B cannot delete User A's target -> 404 (IDOR protection)
     idor_del = client.delete(f"/api/v1/targets/{target['id']}", headers=user_b)

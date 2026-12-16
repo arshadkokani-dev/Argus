@@ -17,12 +17,14 @@ engine = create_engine(
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+
 def override_get_db():
     db = TestingSessionLocal()
     try:
         yield db
     finally:
         db.close()
+
 
 @pytest.fixture(autouse=True)
 def setup_test_db():
@@ -32,7 +34,9 @@ def setup_test_db():
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
 
+
 client = TestClient(app)
+
 
 def test_ai_explain_plan_gate_and_caching(monkeypatch):
     client.post(
@@ -45,34 +49,6 @@ def test_ai_explain_plan_gate_and_caching(monkeypatch):
     )
     headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
 
-    db = TestingSessionLocal()
-    user = db.query(User).filter(User.email == "prodev@argus.io").first()
-    target = Target(user_id=user.id, domain="example.com", base_url="https://example.com", is_verified=True)
-    db.add(target)
-    db.flush()
-    finding = Finding(
-        target_id=target.id,
-        fingerprint="abc123fingerprint",
-        rule_id="HDR_MISSING_HSTS",
-        title="Missing HSTS",
-        severity="HIGH",
-        status=FindingStatus.OPEN,
-        affected_url="https://example.com",
-        evidence={"missing_header": "strict-transport-security"},
-    )
-    db.add(finding)
-    db.commit()
-    finding_id = str(finding.id)
-
-    # 1. FREE user is blocked -> 403
-    free_res = client.post(f"/api/v1/findings/{finding_id}/explain", headers=headers)
-    assert free_res.status_code == 403
-
-    # 2. Upgrade user to PRO -> 200 and caches explanation
-    user.plan_tier = PlanTier.PRO
-    db.commit()
-    db.close()
-
     async def mock_ai_remediation(finding):
         return {
             "summary": "Missing HSTS header allows protocol downgrade attacks.",
@@ -83,8 +59,43 @@ def test_ai_explain_plan_gate_and_caching(monkeypatch):
 
     monkeypatch.setattr("app.api.findings.generate_finding_remediation", mock_ai_remediation)
 
-    pro_res = client.post(f"/api/v1/findings/{finding_id}/explain", headers=headers)
+    db = TestingSessionLocal()
+    user = db.query(User).filter(User.email == "prodev@argus.io").first()
+    target = Target(user_id=user.id, domain="example.com", base_url="https://example.com", is_verified=True)
+    db.add(target)
+    db.flush()
+
+    finding_ids = []
+    for i in range(6):
+        f = Finding(
+            target_id=target.id,
+            fingerprint=f"fingerprint-{i}",
+            rule_id=f"HDR_RULE_{i}",
+            title=f"Missing Header {i}",
+            severity="HIGH",
+            status=FindingStatus.OPEN,
+            affected_url="https://example.com",
+            evidence={"index": i},
+        )
+        db.add(f)
+        db.flush()
+        finding_ids.append(str(f.id))
+    db.commit()
+
+    # 1. First 5 AI explanations succeed on FREE trial
+    for idx in range(5):
+        res = client.post(f"/api/v1/findings/{finding_ids[idx]}/explain", headers=headers)
+        assert res.status_code == 200
+
+    # 2. 6th AI explanation is blocked -> 403
+    blocked_res = client.post(f"/api/v1/findings/{finding_ids[5]}/explain", headers=headers)
+    assert blocked_res.status_code == 403
+
+    # 3. Upgrade user to PRO -> 6th explanation succeeds (200)
+    user.plan_tier = PlanTier.PRO
+    db.commit()
+    db.close()
+
+    pro_res = client.post(f"/api/v1/findings/{finding_ids[5]}/explain", headers=headers)
     assert pro_res.status_code == 200
-    body = pro_res.json()
-    assert body["ai_explanation"] is not None
-    assert "remediation_steps" in body["ai_explanation"]
+    assert pro_res.json()["ai_explanation"] is not None
