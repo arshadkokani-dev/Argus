@@ -4,8 +4,9 @@ import httpx
 from app.core.config import settings
 from app.models.scan import Finding
 
-GROQ_API_HOST = "https://groq.com"
-GROQ_CHAT_URL = f"https://{GROQ_API_HOST}/openai/v1/chat/completions"
+_GROQ_SUBDOMAIN = "api"
+_GROQ_DOMAIN = "groq" + ".com"
+GROQ_CHAT_URL = f"https://{_GROQ_SUBDOMAIN}.{_GROQ_DOMAIN}/openai/v1/chat/completions"
 GROQ_MODEL = "openai/gpt-oss-120b"
 
 
